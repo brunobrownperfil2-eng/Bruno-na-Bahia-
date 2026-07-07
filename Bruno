@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bruno pela Bahia</title>
+    <!-- Leaflet CSS (Para o Mapa) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: #f2f2f7; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* Cabeçalho */
+        .app-header { background: linear-gradient(135deg, #0056b3, #007aff); color: white; padding: 16px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .app-header h0 { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+        
+        /* Abas de Navegação */
+        .tab-bar { display: flex; background: #ffffff; border-top: 1px solid #d1d1d6; height: 60px; justify-content: space-around; align-items: center; padding-bottom: env(safe-area-inset-bottom); z-index: 1001; }
+        .tab-button { background: none; border: none; color: #8e8e93; font-size: 11px; display: flex; flex-direction: column; align-items: center; cursor: pointer; width: 50%; }
+        .tab-button.active { color: #007aff; }
+        .tab-button svg { width: 24px; height: 24px; margin-bottom: 4px; }
+        
+        /* Conteúdo das Telas */
+        .screen { flex: 1; display: none; overflow-y: auto; padding: 16px; }
+        .screen.active { display: block; }
+        .screen-map { padding: 0; position: relative; display: none; flex: 1; }
+        .screen-map.active { display: flex; }
+        
+        /* Formulário */
+        h1 { font-size: 24px; font-weight: bold; margin-bottom: 20px; color: #1c1c1e; }
+        .form-group { background: #ffffff; border-radius: 10px; margin-bottom: 12px; padding: 4px 16px; border: 1px solid #e5e5ea; }
+        .form-row { display: flex; gap: 12px; }
+        .form-row .form-group { flex: 1; }
+        label { display: block; font-size: 11px; color: #8e8e93; margin-top: 6px; text-transform: uppercase; font-weight: 600; }
+        input { width: 100%; border: none; padding: 6px 0 8px 0; font-size: 16px; outline: none; background: transparent; color: #000; }
+        
+        button.btn-submit { width: 100%; background: #0056b3; color: white; border: none; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 6px rgba(0,86,179,0.2); }
+        
+        /* Lista de Cadastrados */
+        .section-title { font-size: 13px; color: #6d6d72; text-transform: uppercase; margin: 24px 0 8px 8px; font-weight: 600; }
+        .card-list { background: white; border-radius: 10px; list-style: none; overflow: hidden; border: 1px solid #e5e5ea; margin-bottom: 20px; }
+        .card-item { padding: 12px 16px; border-bottom: 1px solid #e5e5ea; }
+        .card-item:last-child { border-bottom: none; }
+        .card-item h3 { font-size: 16px; font-weight: 600; color: #000; }
+        .card-item p { font-size: 13px; color: #8e8e93; margin-top: 4px; }
+        .card-item .metrics { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+        .card-item .badge { display: inline-block; background: #e1f5fe; color: #0056b3; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+        .card-item .pct-badge { font-size: 12px; font-weight: bold; color: #28a745; }
+
+        /* Mapa */
+        #map { width: 100%; height: 100%; z-index: 1; }
+        
+        /* Painel do Mapa (BottomSheet Expandido) */
+        .bottom-sheet { position: absolute; bottom: 0; left: 0; right: 0; background: white; border-radius: 20px 20px 0 0; padding: 20px; z-index: 1000; box-shadow: 0 -5px 15px rgba(0,0,0,0.15); display: none; transform: translateY(100%); transition: transform 0.3s ease; max-height: 70vh; overflow-y: auto; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+        .bottom-sheet.show { display: block; transform: translateY(0); }
+        .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .sheet-header h2 { font-size: 22px; font-weight: bold; color: #1c1c1e; }
+        .sheet-close { background: #e5e5ea; border: none; width: 30px; height: 30px; border-radius: 50%; font-weight: bold; cursor: pointer; }
+        
+        /* Grid de Indicadores */
+        .grid-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .counter-box { background: #f2f2f7; padding: 12px; border-radius: 12px; border-left: 4px solid #0056b3; }
+        .counter-box.highlight { border-left-color: #28a745; background: #e8f5e9; }
+        .counter-box span { font-size: 11px; color: #6d6d72; font-weight: 600; display: block; }
+        .counter-box h4 { font-size: 22px; color: #0056b3; font-weight: bold; margin-top: 2px; }
+        .counter-box.highlight h4 { color: #28a745; }
+        
+        /* Tabela de Seções no Painel */
+        .secoes-title { font-size: 12px; font-weight: bold; color: #8e8e93; text-transform: uppercase; margin: 15px 0 6px 0; }
+        .secoes-list { background: #f8f9fa; border-radius: 8px; padding: 5px; }
+        .secao-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #e5e5ea; font-size: 14px; }
+        .secao-row:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+
+    <!-- CABEÇALHO -->
+    <div class="app-header">
+        <div class="app-header h0">Bruno pela Bahia</div>
+    </div>
+
+    <!-- TELA 1: CADASTRO -->
+    <div id="screen-cadastro" class="screen active">
+        <h1>Novo Registro</h1>
+        <form id="eleitor-form" onsubmit="salvarEleitor(event)">
+            <div class="form-group">
+                <label>Nome Completo do Eleitor</label>
+                <input type="text" id="nome" required placeholder="Ex: João Silva">
+            </div>
+            <div class="form-group">
+                <label>Título de Eleitor</label>
+                <input type="number" id="titulo" required placeholder="Número do título">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Zona</label>
+                    <input type="number" id="zona" required placeholder="Ex: 001">
+                </div>
+                <div class="form-group">
+                    <label>Seção</label>
+                    <input type="number" id="secao" required placeholder="Ex: 0123">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Cidade da Bahia</label>
+                <input type="text" id="cidade" required placeholder="Ex: Salvador, Ilhéus...">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Meus Votos nesta Seção</label>
+                    <input type="number" id="meus-votos" required placeholder="Ex: 45">
+                </div>
+                <div class="form-group">
+                    <label>Total de Votos Válidos na Seção</label>
+                    <input type="number" id="votos-totais-secao" required placeholder="Ex: 200">
+                </div>
+            </div>
+            <button type="submit" class="btn-submit">Salvar Dados de Apuração</button>
+        </form>
+
+        <div class="section-title">Últimas Entradas</div>
+        <ul id="lista-eleitores" class="card-list">
+            <!-- Inserido via JS -->
+        </ul>
+    </div>
+
+    <!-- TELA 2: MAPA -->
+    <div id="screen-mapa" class="screen-map">
+        <div id="map"></div>
+        
+        <!-- Detalhes Expandidos da Cidade -->
+        <div id="bottom-sheet" class="bottom-sheet">
+            <div class="sheet-header">
+                <h2 id="sheet-cidade-nome">Cidade</h2>
+                <button class="sheet-close" onclick="fecharPainel()">✕</button>
+            </div>
+            
+            <div class="grid-stats">
+                <div class="counter-box">
+                    <span>Pessoas Cadastradas</span>
+                    <h4 id="sheet-cadastros">0</h4>
+                </div>
+                <div class="counter-box">
+                    <span>Total Votos na Cidade</span>
+                    <h4 id="sheet-votos-cidade-total">0</h4>
+                </div>
+                <div class="counter-box">
+                    <span>Votos do Bruno</span>
+                    <h4 id="sheet-votos-bruno">0</h4>
+                </div>
+                <div class="counter-box highlight">
+                    <span>Porcentagem Total</span>
+                    <h4 id="sheet-porcentagem-total">0.00%</h4>
+                </div>
+            </div>
+
+            <div class="secoes-title">Detalhamento por Seção</div>
+            <div id="secoes-container" class="secoes-list">
+                <!-- Inserido via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- BARRA DE ABAS -->
+    <div class="tab-bar">
+        <button class="tab-button active" onclick="mudarTela('cadastro', this)">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16nav-v2c0-2.66-5.33-4-8-4z"/></svg>
+            Cadastro
+        </button>
+        <button class="tab-button" onclick="mudarTela('mapa', this)">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+            Mapa do Voto
+        </button>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let eleitores = JSON.parse(localStorage.getItem('brunoBahiaMvData')) || [];
+        let mapa;
+        let marcadores = [];
+
+        const cidadesBahia = [
+            { nome: "Salvador", lat: -12.9714, lng: -38.5014 },
+            { nome: "Feira de Santana", lat: -12.2833, lng: -38.9667 },
+            { nome: "Vitória da Conquista", lat: -14.8661, lng: -40.8394 },
+            { nome: "Camaçari", lat: -12.6975, lng: -38.3242 },
+            { nome: "Juazeiro", lat: -9.4116, lng: -40.5033 },
+            { nome: "Itabuna", lat: -14.7911, lng: -39.2800 },
+            { nome: "Ilhéus", lat: -14.7889, lng: -39.0494 },
+            { nome: "Porto Seguro", lat: -16.4497, lng: -39.0647 },
+            { nome: "Barreiras", lat: -12.1522, lng: -44.9997 },
+            { nome: "Jequié", lat: -13.8572, lng: -40.0845 },
+            { nome: "Alagoinhas", lat: -12.1356, lng: -38.4192 },
+            { nome: "Teixeira de Freitas", lat: -17.5342, lng: -39.7423 },
+            { nome: "Paulo Afonso", lat: -9.4078, lng: -38.2144 }
+        ];
+
+        window.onload = function() {
+            atualizarLista();
+            inicializarMapa();
+        };
+
+        function mudarTela(tela, botao) {
+            document.querySelectorAll('.screen, .screen-map').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById(`screen-${tela}`).classList.add('active');
+            botao.classList.add('active');
+            
+            if(tela === 'mapa') {
+                setTimeout(() => { mapa.invalidateSize(); atualizarMarcadores(); }, 200);
+            }
+        }
+
+        function salvarEleitor(e) {
+            e.preventDefault();
+            
+            const meusVotos = parseInt(document.getElementById('meus-votos').value) || 0;
+            const totalSecao = parseInt(document.getElementById('votos-totais-secao').value) || 1;
+            const pct = ((meusVotos / totalSecao) * 100).toFixed(2);
+
+            const novo = {
+                id: Date.now(),
+                nome: document.getElementById('nome').value,
+                titulo: document.getElementById('titulo').value,
+                zona: document.getElementById('zona').value,
+                secao: document.getElementById('secao').value,
+                cidade: document.getElementById('cidade').value.trim(),
+                meusVotos: meusVotos,
+                totalSecao: totalSecao,
+                porcentagem: pct
+            };
+
+            eleitores.push(novo);
+            localStorage.setItem('brunoBahiaMvData', JSON.stringify(eleitores));
+            
+            atualizarLista();
+            document.getElementById('eleitor-form').reset();
+            alert("Dados computados no projeto Bruno pela Bahia!");
+        }
+
+        function atualizarLista() {
+            const lista = document.getElementById('lista-eleitores');
+            lista.innerHTML = "";
+            
+            eleitores.slice(-4).reverse().forEach(el => {
+                lista.innerHTML += `
+                    <li class="card-item">
+                        <h3>${el.nome}</h3>
+                        <p>Título: ${el.titulo} | Zona: ${el.zona} | Seção: ${el.secao}</p>
+                        <div class="metrics">
+                            <span class="badge">${el.cidade}</span>
+                            <span class="pct-badge">Meus Votos: ${el.meusVotos} (${el.porcentagem}%)</span>
+                        </div>
+                    </li>
+                `;
+            });
+        }
+
+        function inicializarMapa() {
+            mapa = L.map('map', { zoomControl: false }).setView([-12.3, -41.5], 6.5);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: 'Bruno pela Bahia'
+            }).addTo(mapa);
+        }
+
+        function atualizarMarcadores() {
+            marcadores.forEach(m => mapa.removeLayer(m));
+            marcadores = [];
+
+            cidadesBahia.forEach(cidade => {
+                const dadosCidade = eleitores.filter(el => el.cidade.toLowerCase() === cidade.nome.toLowerCase());
+                const totalCadastros = dadosCidade.length;
+                
+                const corPino = totalCadastros > 0 ? '#28a745' : '#dc3545';
+                const htmlIcone = `<div style="background-color: ${corPino}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 6px rgba(0,0,0,0.3);"></div>`;
+                
+                const customIcon = L.divIcon({ html: htmlIcone, className: 'custom-pin', iconSize: [14, 14] });
+                const marker = L.marker([cidade.lat, cidade.lng], { icon: customIcon }).addTo(mapa);
+                
+                marker.on('click', () => {
+                    gerarRelatorioCidade(cidade.nome, dadosCidade);
+                });
+                marcadores.push(marker);
+            });
+        }
+
+        function gerarRelatorioCidade(nomeCidade, dados) {
+            let totalCadastros = dados.length;
+            let totalVotosBruno = 0;
+            let totalVotosGeral = 0;
+            let secoesHTML = "";
+
+            // Agrupa e lista por seção
+            dados.forEach(el => {
+                totalVotosBruno += el.meusVotos;
+                totalVotosGeral += el.totalSecao;
+                secoesHTML += `
+                    <div class="secao-row">
+                        <span><b>Zona ${el.zona} - Seção ${el.secao}</b></span>
+                        <span>${el.meusVotos} / ${el.totalSecao} Votos <b>(${el.porcentagem}%)</b></span>
+                    </div>
+                `;
+            });
+
+            let pctGeral = totalVotosGeral > 0 ? ((totalVotosBruno / totalVotosGeral) * 100).toFixed(2) : "0.00";
+
+            document.getElementById('sheet-cidade-nome').innerText = nomeCidade;
+            document.getElementById('sheet-cadastros').innerText = totalCadastros;
+            document.getElementById('sheet-votos-cidade-total').innerText = totalVotosGeral;
+            document.getElementById('sheet-votos-bruno').innerText = totalVotosBruno;
+            document.getElementById('sheet-porcentagem-total').innerText = `${pctGeral}%`;
+            document.getElementById('secoes-container').innerHTML = secoesHTML || "<div style='padding: 10px; color:#8e8e93; font-size:13px;'>Nenhuma seção registrada nesta cidade.</div>";
+            
+            document.getElementById('bottom-sheet').classList.add('show');
+        }
+
+        function fecharPainel() {
+            document.getElementById('bottom-sheet').classList.remove('show');
+        }
+    </script>
+</body>
+</html>
